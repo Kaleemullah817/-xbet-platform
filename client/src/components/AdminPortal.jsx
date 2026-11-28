@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { authHeaders } from '../api';
 import { 
   Smartphone, 
   Settings, 
@@ -124,7 +125,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
   const fetchLiveBets = async () => {
     setIsRefreshingBets(true);
     try {
-      const res = await fetch('/api/admin/live-bets');
+      const res = await fetch('/api/admin/live-bets', { headers: authHeaders(true) });
       if (res.ok) {
         const data = await res.json();
         setLiveBets(Array.isArray(data) ? data : []);
@@ -137,7 +138,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
   };
 
   const fetchCrashSlots = () => {
-    fetch('/api/admin/crash-slots')
+    fetch('/api/admin/crash-slots', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setCrashSlots(data))
       .catch(err => console.error(err));
@@ -147,7 +148,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/crash-slots', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ slots: slotsToSave })
       });
       if (res.ok) {
@@ -179,35 +180,35 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
   };
 
   const fetchUsers = () => {
-    fetch('/api/admin/users')
+    fetch('/api/admin/users', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setRegisteredUsers(data))
       .catch(err => console.error(err));
   };
 
   const fetchRequests = () => {
-    fetch('/api/admin/deposit-requests')
+    fetch('/api/admin/deposit-requests', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setDepositRequests(data))
       .catch(err => console.error(err));
   };
 
   const fetchAccounts = () => {
-    fetch('/api/payment-accounts')
+    fetch('/api/payment-accounts', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setPaymentAccounts(data))
       .catch(err => console.error(err));
   };
 
   const fetchOtpLogs = () => {
-    fetch('/api/admin/otp-logs')
+    fetch('/api/admin/otp-logs', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setOtpLogs(data))
       .catch(err => console.error(err));
   };
 
   const fetchSmtp = () => {
-    fetch('/api/admin/smtp-config')
+    fetch('/api/admin/smtp-config', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setSmtpSettings(data))
       .catch(err => console.error(err));
@@ -217,7 +218,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/smtp-config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify(smtpSettings)
       });
       if (res.ok) {
@@ -232,7 +233,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/deposit-requests/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId })
       });
       const data = await res.json();
@@ -254,7 +255,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/deposit-requests/reject', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId, reason })
       });
       const data = await res.json();
@@ -268,7 +269,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
   };
 
   const fetchWithdrawalRequests = () => {
-    fetch('/api/admin/withdrawal-requests')
+    fetch('/api/admin/withdrawal-requests', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setWithdrawalRequests(Array.isArray(data) ? data : []))
       .catch(err => console.error(err));
@@ -278,7 +279,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/withdrawal-requests/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId })
       });
       const data = await res.json();
@@ -300,7 +301,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/withdrawal-requests/reject', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId, reason })
       });
       const data = await res.json();
@@ -318,7 +319,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/payment-accounts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ accounts: paymentAccounts })
       });
       const data = await res.json();
@@ -351,7 +352,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
 
       await fetch('/api/admin/match/event', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify(payload)
       });
 
@@ -368,7 +369,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/admin/match/settle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({
           matchId: selectedMatch.id,
           winningOutcome: winningTeam
@@ -393,7 +394,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
     try {
       const res = await fetch('/api/wallet/deposit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({
           amount: amountDelta,
           method: 'Admin Balance Adjustment'
@@ -1571,7 +1572,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
                                   try {
                                     const res = await fetch('/api/admin/users/adjust-balance', {
                                       method: 'POST',
-                                      headers: { 'Content-Type': 'application/json' },
+                                      headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
                                       body: JSON.stringify({ userId: usr.id, amount: parseFloat(amt), reason: 'Admin Top-Up' })
                                     });
                                     if (res.ok) {
@@ -1594,7 +1595,7 @@ export default function AdminPortal({ onBackToSite, onLockAdmin, socket, matches
                                   try {
                                     const res = await fetch('/api/admin/users/toggle-block', {
                                       method: 'POST',
-                                      headers: { 'Content-Type': 'application/json' },
+                                      headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
                                       body: JSON.stringify({ userId: usr.id })
                                     });
                                     if (res.ok) {

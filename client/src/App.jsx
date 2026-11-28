@@ -11,6 +11,7 @@ import AdminDrawer from './components/AdminDrawer';
 import AdminPortal from './components/AdminPortal';
 import AuthModal from './components/AuthModal';
 import AdminAuthModal from './components/AdminAuthModal';
+import { setUserToken, setAdminToken, clearTokens, authHeaders, api } from './api';
 import { Flame, Trophy, Activity, Filter, Search, Plane, Wallet, Layers, ChevronRight, ChevronLeft, X } from 'lucide-react';
 
 function getStoredUser() {
@@ -94,7 +95,8 @@ export default function App() {
     }
   };
 
-  const handleAdminAuthSuccess = () => {
+  const handleAdminAuthSuccess = (token) => {
+    if (token) setAdminToken(token);
     setIsAdminAuthenticated(true);
     setIsAdminAuthModalOpen(false);
     setViewMode('admin');
@@ -103,8 +105,10 @@ export default function App() {
 
   // Initialize Socket.io connection & initial API fetches
   useEffect(() => {
+    const token = authHeaders().Authorization?.slice(7);
     const newSocket = io(window.location.origin, {
-      transports: ['websocket', 'polling']
+      transports: ['websocket', 'polling'],
+      auth: { token }
     });
     setSocket(newSocket);
 
@@ -168,7 +172,7 @@ export default function App() {
     try {
       const stored = getStoredUser();
       const currentId = stored?.id;
-      const headers = currentId ? { 'x-user-id': currentId } : {};
+      const headers = authHeaders();
 
       const [userRes, matchesRes, betsRes] = await Promise.all([
         fetch('/api/me', { headers }),
@@ -227,13 +231,7 @@ export default function App() {
 
   const handleCashout = async (betId) => {
     try {
-      const res = await fetch('/api/bets/cashout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ betId })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to cashout');
+      await api('/bets/cashout', { method: 'POST', body: { betId } });
 
       fetchInitialData();
     } catch (err) {
@@ -263,6 +261,7 @@ export default function App() {
         }}
         onLockAdmin={() => {
           sessionStorage.removeItem('1x_admin_auth');
+          clearTokens();
           setIsAdminAuthenticated(false);
           setViewMode('player');
           window.history.pushState({}, '', '/');
@@ -570,7 +569,8 @@ export default function App() {
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
-        onAuthSuccess={(authenticatedUser) => {
+        onAuthSuccess={(authenticatedUser, token) => {
+          if (token) setUserToken(token);
           setUser(authenticatedUser);
           fetchInitialData();
         }}

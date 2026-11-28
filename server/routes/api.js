@@ -4,9 +4,23 @@ import { placeCrashBet, cashoutCrashBet, getCustomCrashSlots, setCustomCrashSlot
 import { settleMatchOutcome } from '../engines/settlementEngine.js';
 import { sendOtpEmail, verifyOtpCode, getOtpLogs, getSmtpConfig, updateSmtpConfig } from '../engines/emailService.js';
 import { fetchRealWorldSports, getRealSportsStatus } from '../engines/realSportsEngine.js';
+import { issueToken, verifyToken, checkPin, bearer, requireAdmin, rateLimit } from '../security.js';
+
+function userIdFrom(req) {
+  const data = verifyToken(bearer(req));
+  return data?.sub || req.headers['x-user-id'] || req.body?.userId || state.currentUserId;
+}
 
 export function createApiRouter(io) {
   const router = express.Router();
+
+  // Admin: PIN login -> admin token
+  router.post('/admin/login', rateLimit({ windowMs: 60000, max: 10 }), (req, res) => {
+    if (!checkPin(req.body?.pin)) {
+      return res.status(401).json({ error: 'Invalid Admin PIN' });
+    }
+    res.json({ success: true, token: issueToken('admin', 'admin') });
+  });
 
   // 0a1. Auth: Send Email Verification OTP
   router.post('/auth/send-otp', async (req, res) => {
@@ -124,7 +138,8 @@ export function createApiRouter(io) {
       res.json({
         success: true,
         message: 'Account registered successfully!',
-        user
+        user,
+        token: issueToken(user.id, 'user')
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
@@ -132,26 +147,26 @@ export function createApiRouter(io) {
   });
 
   // Admin: Get OTP logs
-  router.get('/admin/otp-logs', (req, res) => {
+  router.get('/admin/otp-logs', requireAdmin, (req, res) => {
     res.json(getOtpLogs());
   });
 
   // Admin: SMTP Config
-  router.get('/admin/smtp-config', (req, res) => {
+  router.get('/admin/smtp-config', requireAdmin, (req, res) => {
     res.json(getSmtpConfig());
   });
 
-  router.post('/admin/smtp-config', (req, res) => {
+  router.post('/admin/smtp-config', requireAdmin, (req, res) => {
     const updated = updateSmtpConfig(req.body);
     res.json({ success: true, config: updated });
   });
 
   // Admin: 10 Aviator Crash Control Slots
-  router.get('/admin/crash-slots', (req, res) => {
+  router.get('/admin/crash-slots', requireAdmin, (req, res) => {
     res.json(getCustomCrashSlots());
   });
 
-  router.post('/admin/crash-slots', (req, res) => {
+  router.post('/admin/crash-slots', requireAdmin, (req, res) => {
     const { slots } = req.body;
     const updated = setCustomCrashSlots(slots);
     io.emit('crash_slots_update', updated);
@@ -159,16 +174,16 @@ export function createApiRouter(io) {
   });
 
   // Admin: Live Bets & Player Activity Tracker
-  router.get('/admin/live-bets', (req, res) => {
+  router.get('/admin/live-bets', requireAdmin, (req, res) => {
     res.json(state.getAllBets());
   });
 
   // Real World Sports Feed Endpoints
-  router.get('/admin/real-sports-status', (req, res) => {
+  router.get('/admin/real-sports-status', requireAdmin, (req, res) => {
     res.json(getRealSportsStatus());
   });
 
-  router.post('/admin/refresh-real-sports', async (req, res) => {
+  router.post('/admin/refresh-real-sports', requireAdmin, async (req, res) => {
     try {
       const matches = await fetchRealWorldSports(io);
       res.json({ success: true, count: matches.length, matches });
@@ -189,7 +204,8 @@ export function createApiRouter(io) {
       res.json({
         success: true,
         message: `Welcome back, ${user.username}!`,
-        user
+        user,
+        token: issueToken(user.id, 'user')
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
@@ -198,7 +214,7 @@ export function createApiRouter(io) {
 
   // 1. Get current user & wallet stats
   router.get('/me', (req, res) => {
-    const requestedUserId = req.headers['x-user-id'];
+    const requestedUserId = userIdFrom(req);
     const user = state.getUser(requestedUserId);
     res.json({
       user,
@@ -207,12 +223,12 @@ export function createApiRouter(io) {
   });
 
   // 1a. Admin: Get all registered users
-  router.get('/admin/users', (req, res) => {
+  router.get('/admin/users', requireAdmin, (req, res) => {
     res.json(state.getAllUsers());
   });
 
   // 1a2. Admin: Adjust User Balance
-  router.post('/admin/users/adjust-balance', (req, res) => {
+  router.post('/admin/users/adjust-balance', requireAdmin, (req, res) => {
     const { userId, amount, reason } = req.body;
     try {
       const result = state.adjustUserBalance(userId, parseFloat(amount), reason);
@@ -225,7 +241,7 @@ export function createApiRouter(io) {
   });
 
   // 1a3. Admin: Toggle User Block/Active Status
-  router.post('/admin/users/toggle-block', (req, res) => {
+  router.post('/admin/users/toggle-block', requireAdmin, (req, res) => {
     const { userId } = req.body;
     try {
       const updatedUser = state.toggleUserStatus(userId);
@@ -283,12 +299,12 @@ export function createApiRouter(io) {
   });
 
   // 1e. Admin: Get all deposit requests
-  router.get('/admin/deposit-requests', (req, res) => {
+  router.get('/admin/deposit-requests', requireAdmin, (req, res) => {
     res.json(state.getDepositRequests());
   });
 
   // 1f. Admin: Approve deposit request
-  router.post('/admin/deposit-requests/approve', (req, res) => {
+  router.post('/admin/deposit-requests/approve', requireAdmin, (req, res) => {
     const { requestId } = req.body;
     const result = state.approveDepositRequest(requestId);
     if (!result) {
@@ -307,7 +323,7 @@ export function createApiRouter(io) {
   });
 
   // 1g. Admin: Reject deposit request
-  router.post('/admin/deposit-requests/reject', (req, res) => {
+  router.post('/admin/deposit-requests/reject', requireAdmin, (req, res) => {
     const { requestId, reason } = req.body;
     const result = state.rejectDepositRequest(requestId, reason);
     if (!result) {
@@ -326,7 +342,7 @@ export function createApiRouter(io) {
   // 1i. Submit Withdrawal Request (Cashout)
   router.post('/wallet/withdraw-request', (req, res) => {
     const { amount, method, accountNumber, accountTitle } = req.body;
-    const activeUserId = req.headers['x-user-id'] || req.body.userId || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     const numAmount = parseFloat(amount);
 
     if (!numAmount || numAmount < 100) {
@@ -372,18 +388,18 @@ export function createApiRouter(io) {
 
   // 1j. Get user's withdrawal requests
   router.get('/wallet/my-withdrawals', (req, res) => {
-    const activeUserId = req.headers['x-user-id'] || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     const all = state.getWithdrawalRequests(activeUserId);
     res.json(all);
   });
 
   // 1k. Admin: Get all withdrawal requests
-  router.get('/admin/withdrawal-requests', (req, res) => {
+  router.get('/admin/withdrawal-requests', requireAdmin, (req, res) => {
     res.json(state.getWithdrawalRequests());
   });
 
   // 1l. Admin: Approve withdrawal request
-  router.post('/admin/withdrawal-requests/approve', (req, res) => {
+  router.post('/admin/withdrawal-requests/approve', requireAdmin, (req, res) => {
     const { requestId } = req.body;
     const result = state.approveWithdrawalRequest(requestId);
     if (!result) {
@@ -403,7 +419,7 @@ export function createApiRouter(io) {
   });
 
   // 1m. Admin: Reject withdrawal request & refund balance
-  router.post('/admin/withdrawal-requests/reject', (req, res) => {
+  router.post('/admin/withdrawal-requests/reject', requireAdmin, (req, res) => {
     const { requestId, reason } = req.body;
     const result = state.rejectWithdrawalRequest(requestId, reason || 'Withdrawal rejected - amount refunded');
     if (!result) {
@@ -424,7 +440,7 @@ export function createApiRouter(io) {
   });
 
   // 1h. Admin: Update payment accounts (EasyPaisa/JazzCash numbers)
-  router.post('/admin/payment-accounts', (req, res) => {
+  router.post('/admin/payment-accounts', requireAdmin, (req, res) => {
     const { accounts } = req.body;
     if (!accounts) return res.status(400).json({ error: 'Accounts data missing' });
 
@@ -437,7 +453,7 @@ export function createApiRouter(io) {
   // 2. Direct Deposit (Instant demo / bypass)
   router.post('/wallet/deposit', (req, res) => {
     const { amount, method } = req.body;
-    const activeUserId = req.headers['x-user-id'] || req.body.userId || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     const numAmount = parseFloat(amount);
     if (!numAmount || numAmount <= 0) {
       return res.status(400).json({ error: 'Invalid deposit amount' });
@@ -459,7 +475,7 @@ export function createApiRouter(io) {
   // 3. Withdrawal Simulation
   router.post('/wallet/withdraw', (req, res) => {
     const { amount, method, accountDetails } = req.body;
-    const activeUserId = req.headers['x-user-id'] || req.body.userId || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     const activeUser = state.getUser(activeUserId);
     const numAmount = parseFloat(amount);
     if (!numAmount || numAmount <= 0) {
@@ -489,7 +505,7 @@ export function createApiRouter(io) {
   // 5. Place Bet (Single or Accumulator)
   router.post('/bets/place', (req, res) => {
     const { type, stake, selections, matchId, matchTitle, marketName, selectionName, odds } = req.body;
-    const activeUserId = req.headers['x-user-id'] || req.body.userId || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     const activeUser = state.getUser(activeUserId);
     const numStake = parseFloat(stake);
 
@@ -542,7 +558,7 @@ export function createApiRouter(io) {
 
   // 6. Get User Bets
   router.get('/bets/my', (req, res) => {
-    const activeUserId = req.headers['x-user-id'] || state.currentUserId;
+    const activeUserId = userIdFrom(req);
     res.json(state.getBets(activeUserId));
   });
 
@@ -669,7 +685,7 @@ export function createApiRouter(io) {
   });
 
   // 10. Admin Endpoints: Update Match Live Score / Event
-  router.post('/admin/match/event', (req, res) => {
+  router.post('/admin/match/event', requireAdmin, (req, res) => {
     const { matchId, homeScore, awayScore, status, currentOver } = req.body;
     const match = state.getMatch(matchId);
     if (!match) return res.status(404).json({ error: 'Match not found' });
@@ -684,7 +700,7 @@ export function createApiRouter(io) {
   });
 
   // 11. Admin Endpoints: Settle Match Outcome
-  router.post('/admin/match/settle', (req, res) => {
+  router.post('/admin/match/settle', requireAdmin, (req, res) => {
     const { matchId, winningOutcome } = req.body;
     const result = settleMatchOutcome(matchId, winningOutcome, io);
     res.json(result);

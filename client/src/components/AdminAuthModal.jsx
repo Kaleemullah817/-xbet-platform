@@ -14,19 +14,23 @@ export default function AdminAuthModal({ isOpen, onClose, onSuccess }) {
     setError('');
     setIsSubmitting(true);
 
-    const savedPin = localStorage.getItem('1x_admin_pin') || '777888';
-
-    setTimeout(() => {
-      if (pin.trim() === savedPin || pin.trim() === '777888') {
+    fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: pin.trim() })
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        setIsSubmitting(false);
+        if (!res.ok) throw new Error(data.error || 'Invalid Admin PIN');
         sessionStorage.setItem('1x_admin_auth', 'true');
-        setIsSubmitting(false);
         setPin('');
-        onSuccess();
-      } else {
+        onSuccess(data.token);
+      })
+      .catch((err) => {
         setIsSubmitting(false);
-        setError('⚠️ ACCESS DENIED: Invalid Admin Master PIN!');
-      }
-    }, 400);
+        setError(`⚠️ ACCESS DENIED: ${err.message}!`);
+      });
   };
 
   return (

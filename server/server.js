@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { state } from './state/store.js';
 import { createApiRouter } from './routes/api.js';
+import { issueToken, verifyToken, rateLimit } from './security.js';
 import { startRealSportsEngine } from './engines/realSportsEngine.js';
 import { startCrashEngine } from './engines/crashEngine.js';
 
@@ -26,6 +27,9 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
+app.set('trust proxy', 1);
+app.use('/api', rateLimit({ windowMs: 60000, max: 120 }));
+
 // API Routes
 app.use('/api', createApiRouter(io));
 
@@ -39,6 +43,12 @@ app.use((req, res) => {
 });
 
 // Socket.io connection handling
+io.use((socket, next) => {
+  const data = verifyToken(socket.handshake.auth?.token);
+  socket.data.auth = data;
+  next();
+});
+
 io.on('connection', (socket) => {
   console.log(`[Socket] Client connected: ${socket.id}`);
 
@@ -52,6 +62,8 @@ io.on('connection', (socket) => {
 
   // Dedicated socket user auth sync
   socket.on('auth_user', ({ userId }) => {
+    const authed = socket.data.auth?.sub;
+    if (authed) userId = authed;
     if (userId) {
       const u = state.getUser(userId);
       if (u) {

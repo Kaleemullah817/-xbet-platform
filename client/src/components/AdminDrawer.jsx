@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { authHeaders } from '../api';
 import { 
   X, 
   Settings, 
@@ -58,14 +59,14 @@ export default function AdminDrawer({
   }, [isOpen]);
 
   const fetchRequests = () => {
-    fetch('/api/admin/deposit-requests')
+    fetch('/api/admin/deposit-requests', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setDepositRequests(data))
       .catch(err => console.error(err));
   };
 
   const fetchAccounts = () => {
-    fetch('/api/payment-accounts')
+    fetch('/api/payment-accounts', { headers: authHeaders(true) })
       .then(res => res.json())
       .then(data => setPaymentAccounts(data))
       .catch(err => console.error(err));
@@ -75,7 +76,7 @@ export default function AdminDrawer({
     try {
       const res = await fetch('/api/admin/deposit-requests/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId })
       });
       const data = await res.json();
@@ -102,7 +103,7 @@ export default function AdminDrawer({
     try {
       const res = await fetch('/api/admin/deposit-requests/reject', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ requestId, reason })
       });
       const data = await res.json();
@@ -119,7 +120,7 @@ export default function AdminDrawer({
     try {
       const res = await fetch('/api/admin/payment-accounts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({ accounts: paymentAccounts })
       });
       const data = await res.json();
@@ -155,7 +156,7 @@ export default function AdminDrawer({
 
       const res = await fetch('/api/admin/match/event', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -174,7 +175,7 @@ export default function AdminDrawer({
     try {
       const res = await fetch('/api/admin/match/settle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(true) },
         body: JSON.stringify({
           matchId: selectedMatch.id,
           winningOutcome: winningTeam

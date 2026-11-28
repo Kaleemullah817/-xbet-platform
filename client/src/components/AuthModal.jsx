@@ -140,7 +140,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
       localStorage.setItem('xbet_user', JSON.stringify(data.user));
 
       setTimeout(() => {
-        onAuthSuccess(data.user);
+        onAuthSuccess(data.user, data.token);
         onClose();
       }, 1000);
     } catch (err) {
@@ -181,7 +181,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
       localStorage.setItem('xbet_user', JSON.stringify(data.user));
 
       setTimeout(() => {
-        onAuthSuccess(data.user);
+        onAuthSuccess(data.user, data.token);
         onClose();
       }, 800);
     } catch (err) {
